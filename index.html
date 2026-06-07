@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Typewriter</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:monospace;background:#fff;color:#000;height:100vh;overflow:hidden;display:flex;justify-content:center;align-items:center;transition:background .1s}
+.container{width:90vw;max-width:1000px;height:88vh;border:1px solid #000;display:flex;flex-direction:column;background:#fff}
+.header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #000;flex-wrap:wrap;gap:8px}
+.title{font-size:18px;font-weight:700;letter-spacing:2px}
+.controls{display:flex;gap:8px;align-items:center}
+.controls select,.controls button{background:#fff;border:1px solid #000;color:#000;padding:4px 10px;font-family:monospace;font-size:12px;cursor:pointer;border-radius:0}
+.controls select:focus,.controls button:focus{outline:2px solid #000}
+.controls button:hover{background:#000;color:#fff}
+.info{display:flex;justify-content:space-between;align-items:center;padding:6px 16px;font-size:11px;color:#666;border-bottom:1px solid #ddd;flex-wrap:wrap;gap:4px}
+.info .name{color:#000;font-weight:700}
+.output-wrap{flex:1;padding:16px;overflow:hidden;position:relative;min-height:0}
+.output{height:100%;overflow-y:auto;white-space:pre-wrap;font-size:13px;line-height:1.6;color:#000;padding-bottom:4px;scrollbar-width:thin;scrollbar-color:#000 transparent}
+.output::-webkit-scrollbar{width:3px}.output::-webkit-scrollbar-track{background:transparent}.output::-webkit-scrollbar-thumb{background:#000;border-radius:0}
+.cursor{display:inline-block;width:6px;height:15px;background:#000;animation:blink .9s step-end infinite;vertical-align:text-bottom;margin-left:1px}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.footer{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;border-top:1px solid #000;font-size:11px;color:#666;flex-wrap:wrap;gap:6px}
+.footer .hint{animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.progress-wrap{display:flex;align-items:center;gap:8px;flex:1;max-width:350px}
+.progress-bar{flex:1;height:4px;background:#ddd;overflow:hidden}
+.progress-bar .fill{height:100%;width:0%;background:#000;transition:width .15s}
+.progress-text{min-width:30px;color:#000;text-align:right}
+#previewModal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(255,255,255,.95);z-index:1000;justify-content:center;align-items:center}
+#previewModal.show{display:flex}
+#previewModal .preview-wrap{width:90vw;height:90vh;background:#fff;border:1px solid #000;position:relative}
+#previewModal iframe{width:100%;height:100%;border:none;background:#fff}
+#previewModal .close-btn{position:absolute;top:6px;right:8px;background:#fff;color:#000;border:1px solid #000;padding:2px 12px;font-family:monospace;font-size:14px;cursor:pointer;z-index:10;border-radius:0}
+#previewModal .close-btn:hover{background:#000;color:#fff}
+.lines-count{color:#999;font-size:11px}
+.status{font-size:11px;color:#999;padding:2px 16px 8px;border-bottom:1px solid #f0f0f0}
+</style>
+</head>
+<body>
+<div class="container" id="container">
+<div class="header">
+<div class="title">Typewriter</div>
+<div class="controls">
+<select id="langSelect">
+<option value="html">HTML</option>
+</select>
+<button id="resetBtn">RESET</button>
+<button id="previewBtn">PREVIEW</button>
+</div>
+</div>
+<div class="info">
+<span class="name" id="progName">Program #1</span>
+<span id="progId">ID: 01</span>
+</div>
+<div class="status" id="statusLine">Press any key to start typing</div>
+<div class="output-wrap">
+<div class="output" id="output"></div>
+</div>
+<div class="footer">
+<span class="hint" id="hintText">press any key</span>
+<div class="progress-wrap">
+<span class="lines-count" id="linesCount">0 / 0</span>
+<div class="progress-bar"><div class="fill" id="progressFill"></div></div>
+<span class="progress-text" id="progressText">0%</span>
+</div>
+<span id="keyCount">0 keys</span>
+</div>
+</div>
+<div id="previewModal">
+<div class="preview-wrap">
+<iframe id="previewFrame" sandbox="allow-scripts allow-same-origin"></iframe>
+<button class="close-btn" id="closePreview">X</button>
+</div>
+</div>
+<script>
+function generatePrograms(){
+const p=[];
+const themes=['#000','#fff','#333','#111','#222','#444','#555','#ccc','#999','#666','#aaa','#bbb','#ddd','#eee','#f5f5f5','#fafafa','#1a1a1a','#2a2a2a','#3a3a3a','#4a4a4a','#5a5a5a','#6a6a6a','#7a7a7a','#8a8a8a','#9a9a9a','#0a0a0a','#101010','#282828','#383838','#484848','#585858','#686868','#787878','#888888','#989898','#a8a8a8','#b8b8b8','#c8c8c8','#d8d8d8','#e8e8e8','#f0f0f0','#f8f8f8','#050505','#0f0f0f','#1f1f1f','#2f2f2f','#3f3f3f','#4f4f4f','#5f5f5f','#6f6f6f','#7f7f7f','#8f8f8f','#9f9f9f','#afafaf','#bfbfbf','#cfcfcf','#dfdfdf','#efefef','#fcfcfc','#020202','#121212','#232323','#343434','#454545','#565656','#676767','#787878','#898989','#9a9a9a','#ababab','#bcbcbc','#cdcdcd','#dedede','#e1e1e1','#e4e4e4','#e7e7e7','#eaeaea','#ededed','#f3f3f3','#f6f6f6','#f9f9f9','#0c0c0c','#1c1c1c','#2c2c2c','#3c3c3c','#4c4c4c','#5c5c5c','#6c6c6c','#7c7c7c','#8c8c8c','#9c9c9c','#acacac','#cccccc','#ececec','#030303','#131313','#242424','#353535','#464646','#575757'];
+function t(n){
+const a=[],b=['Minimal','Clear','Simple','Plain','Basic','Core','Pure','Blank','Empty','Flat','Thin','Light','Dark','Solid','Frost','Stone','Steel','Iron','Clay','Sand','Ash','Dust','Cloud','Mist','Fog','Snow','Slate','Coal','Smoke','Graphite','Silver','Lead','Zinc','Tin','Brass','Bone','Ivory','Pearl','Onyx','Jade','Coral','Flint','Ore','Slag','Cinder','Soot','Pumice','Shale','Marble','Quartz'];
+const c=['Block','Square','Frame','Shape','Field','Space','Zone','Area','Panel','Form','Grid','Cube','Face','Point','Line','Arc','Dot','Mark','Note','Sign','Bar','Tab','Slot','Cell','Band','Ring','Disk','Ball','Box','Void'];
+return b[n%b.length]+' '+c[n%c.length];
+}
+for(let i=0;i<100;i++){
+const name=t(i),bg=themes[i%themes.length],fg=i%2===0?'#000':'#fff';
+const tType=i%6;
+let html='';
+if(tType===0){
+html=`<!DOCTYPE html><html><head><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:${bg};display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:monospace;color:${fg}}
+.center{text-align:center}
+h1{font-size:3rem;font-weight:300;letter-spacing:4px;margin-bottom:12px;color:${fg}}
+p{font-size:.85rem;opacity:.5;letter-spacing:2px}
+.bar{width:60px;height:1px;background:${fg};margin:20px auto;opacity:.3}
+.line{font-size:.7rem;opacity:.3;letter-spacing:1px;margin-top:24px}
+</style></head><body>
+<div class="center">
+<h1>${name}</h1>
+<div class="bar"></div>
+<p>version 1.0</p>
+<div class="line">${bg} | ${fg}</div>
+</div>
+</body></html>`;
+}else if(tType===1){
+html=`<!DOCTYPE html><html><head><style>
+*{margin:0;padding:0}
+body{background:${bg};display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:monospace}
+canvas{border:1px solid ${fg}33}
+</style></head><body>
+<canvas id="c"></canvas>
+<script>
+const c=document.getElementById('c'),ctx=c.getContext('2d');
+c.width=480;c.height=320;
+const pts=[];
+for(let i=0;i<60;i++){pts.push({x:Math.random()*c.width,y:Math.random()*c.height,vx:(Math.random()-.5)*1.5,vy:(Math.random()-.5)*1.5})}
+function draw(){ctx.fillStyle='${bg}';ctx.fillRect(0,0,c.width,c.height)
+for(let i=0;i<pts.length;i++){const p=pts[i];p.x+=p.vx;p.y+=p.vy
+if(p.x<0||p.x>c.width)p.vx*=-1;if(p.y<0||p.y>c.height)p.vy*=-1
+ctx.beginPath();ctx.arc(p.x,p.y,2,0,Math.PI*2);ctx.fillStyle='${fg}';ctx.fill()}
+for(let i=0;i<pts.length;i++){for(let j=i+1;j<pts.length;j++){const dx=pts[i].x-pts[j].x,dy=pts[i].y-pts[j].y,d=Math.sqrt(dx*dx+dy*dy)
+if(d<120){ctx.beginPath();ctx.moveTo(pts[i].x,pts[i].y);ctx.lineTo(pts[j].x,pts[j].y);ctx.strokeStyle='${fg}'+Math.floor((1-d/120)*55).toString(16).padStart(2,'0');ctx.lineWidth=.5;ctx.stroke()}}}
+requestAnimationFrame(draw)}
+draw()
+<\/script>
+</body></html>`;
+}else if(tType===2){
+html=`<!DOCTYPE html><html><head><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:${bg};display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:monospace;color:${fg}}
+.card{border:1px solid ${fg}33;padding:36px;max-width:420px;width:90%}
+h2{font-weight:300;letter-spacing:2px;margin-bottom:16px;font-size:1.4rem}
+.list{list-style:none;padding:0;font-size:.8rem}
+.list li{padding:8px 0;border-bottom:1px solid ${fg}11;letter-spacing:.5px;opacity:.7}
+.list li:last-child{border-bottom:none}
+.foot{margin-top:20px;padding-top:12px;border-top:1px solid ${fg}22;font-size:.65rem;opacity:.4;letter-spacing:1px}
+</style></head><body>
+<div class="card">
+<h2>${name}</h2>
+<ul class="list">
+<li>item 01 / active</li>
+<li>item 02 / pending</li>
+<li>item 03 / active</li>
+<li>item 04 / idle</li>
+<li>item 05 / active</li>
+</ul>
+<div class="foot">status: online</div>
+</div>
+</body></html>`;
+}else if(tType===3){
+html=`<!DOCTYPE html><html><head><style>
+*{margin:0;padding:0}
+body{background:${bg};display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:monospace;color:${fg};flex-direction:column;gap:12px}
+.time{font-size:5rem;font-weight:100;letter-spacing:6px;font-variant-numeric:tabular-nums}
+.date{font-size:.9rem;opacity:.4;letter-spacing:3px}
+.label{font-size:.65rem;opacity:.25;letter-spacing:4px;text-transform:uppercase;margin-top:8px}
+.line{width:200px;height:1px;background:${fg};opacity:.2;margin:4px 0}
+</style></head><body>
+<div class="time" id="t"></div>
+<div class="line"></div>
+<div class="date" id="d"></div>
+<div class="label">${name}</div>
+<script>
+function p(n){return n.toString().padStart(2,'0')}
+function u(){const n=new Date()
+document.getElementById('t').textContent=p(n.getHours())+':'+p(n.getMinutes())+':'+p(n.getSeconds())
+document.getElementById('d').textContent=n.toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'})}
+u();setInterval(u,1000)
+<\/script>
+</body></html>`;
+}else if(tType===4){
+html=`<!DOCTYPE html><html><head><style>
+*{margin:0;padding:0}
+body{background:${bg};display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:monospace}
+canvas{border:1px solid ${fg}22}
+</style></head><body>
+<canvas id="g"></canvas>
+<script>
+const c=document.getElementById('g'),ctx=c.getContext('2d');
+const s=40,w=8,h=6;
+c.width=w*s;c.height=h*s;
+let grid=[];for(let y=0;y<h;y++){grid[y]=[];for(let x=0;x<w;x++)grid[y][x]=Math.random()>.5?1:0}
+function draw(){for(let y=0;y<h;y++)for(let x=0;x<w;x++){ctx.fillStyle=grid[y][x]?'${fg}':'${fg}22';ctx.fillRect(x*s,y*s,s-1,s-1)}}
+draw()
+c.onclick=()=>{const n=[];for(let y=0;y<h;y++){n[y]=[];for(let x=0;x<w;x++){let a=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(dx===0&&dy===0)continue;const ny=(y+dy+h)%h,nx=(x+dx+w)%w;a+=grid[ny][nx]}
+n[y][x]=a===3||grid[y][x]&&a===2?1:0}}
+grid=n;draw()}
+<\/script>
+</body></html>`;
+}else{
+html=`<!DOCTYPE html><html><head><style>
+*{margin:0;padding:0}
+body{background:${bg};display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:monospace;color:${fg}}
+.wrap{text-align:center}
+.big{font-size:6rem;font-weight:100;letter-spacing:8px;line-height:1;opacity:.9}
+.sub{font-size:.75rem;opacity:.3;letter-spacing:3px;margin:16px 0}
+.l{font-size:.6rem;opacity:.15;letter-spacing:1px;line-height:2}
+</style></head><body>
+<div class="wrap">
+<div class="big">${i+1}</div>
+<div class="sub">${name}</div>
+<div class="l">${bg}<br>${fg}</div>
+</div>
+</body></html>`;
+}
+p.push({name,html,id:i+1,desc:'#'+(i+1)+' / '+name});
+}
+return p;
+}
+const programs=generatePrograms();
+let currentProg=0,typedPos=0,keyCount=0;
+const output=document.getElementById('output'),progName=document.getElementById('progName'),progId=document.getElementById('progId');
+const hintText=document.getElementById('hintText'),progressFill=document.getElementById('progressFill'),progressText=document.getElementById('progressText');
+const linesCount=document.getElementById('linesCount'),keyCountEl=document.getElementById('keyCount'),statusLine=document.getElementById('statusLine');
+const langSelect=document.getElementById('langSelect'),previewBtn=document.getElementById('previewBtn'),resetBtn=document.getElementById('resetBtn');
+const previewModal=document.getElementById('previewModal'),previewFrame=document.getElementById('previewFrame'),closePreview=document.getElementById('closePreview');
+const container=document.getElementById('container');
+const shades=['#f8f8f8','#f0f0f0','#e8e8e8','#e0e0e0','#d8d8d8','#d0d0d0','#c8c8c8','#c0c0c0','#b8b8b8','#b0b0b0','#a8a8a8','#a0a0a0','#989898','#909090','#888888','#fafafa','#fcfcfc','#fefefe','#f6f6f6','#f2f2f2','#ececec','#e6e6e6','#e2e2e2','#dedede','#d6d6d6','#cecece','#c6c6c6','#bebebe','#b6b6b6','#aeaeae','#a6a6a6','#9e9e9e','#969696','#8e8e8e','#868686','#7e7e7e','#767676','#6e6e6e','#666666','#5e5e5e'];
+function loadProgram(idx){
+currentProg=idx%programs.length;typedPos=0;keyCount=0;
+const prog=programs[currentProg];
+progName.textContent=prog.name;progId.textContent='ID: '+String(prog.id).padStart(2,'0');
+output.textContent='';updateProgress();hintText.textContent='press any key';statusLine.textContent='Press any key to start typing';}
+function updateProgress(){
+const prog=programs[currentProg];
+if(!prog){progressFill.style.width='0%';progressText.textContent='0%';linesCount.textContent='0 / 0';return}
+const pct=prog.html.length>0?Math.min(100,Math.floor(typedPos/prog.html.length*100)):0
+progressFill.style.width=pct+'%';progressText.textContent=pct+'%';linesCount.textContent=typedPos+' / '+prog.html.length
+if(pct>=100){hintText.textContent='complete - press preview';statusLine.textContent='Program complete: '+prog.name;document.body.style.background='#f5f5f5'}
+keyCountEl.textContent=keyCount+' keys'}
+function typeChar(){
+if(typedPos>=programs[currentProg].html.length){if(typedPos>=programs[currentProg].html.length)hintText.textContent='complete - press preview';return}
+const prog=programs[currentProg];let chunkSize=1;
+const rem=prog.html.length-typedPos;
+if(rem>30)chunkSize=Math.random()<.25?Math.floor(Math.random()*4)+2:1;
+else if(rem>8)chunkSize=Math.random()<.15?Math.floor(Math.random()*2)+1:1;
+const chunk=prog.html.substring(typedPos,typedPos+chunkSize);
+typedPos+=chunkSize;keyCount++;
+document.body.style.background=shades[Math.floor(Math.random()*shades.length)];
+output.textContent+=chunk;output.scrollTop=output.scrollHeight;updateProgress();
+if(typedPos>=prog.html.length){hintText.textContent='complete - press preview';statusLine.textContent='Program complete: '+prog.name;document.body.style.background='#f5f5f5'}}
+function previewProgram(){
+const prog=programs[currentProg];if(!prog||typedPos<5)return
+previewFrame.srcdoc=prog.html.substring(0,typedPos);
+previewModal.classList.add('show');statusLine.textContent='Preview: '+prog.name}
+function resetProgram(){loadProgram(currentProg);document.body.style.background='#fff';statusLine.textContent='Reset: '+programs[currentProg].name}
+document.addEventListener('keydown',(e)=>{
+if(e.key==='F5'){e.preventDefault();previewProgram();return}
+if(e.key==='F12')return
+if(e.key==='Escape'&&previewModal.classList.contains('show')){previewModal.classList.remove('show');return}
+if(previewModal.classList.contains('show'))return
+typeChar()
+})
+langSelect.addEventListener('change',()=>{loadProgram(currentProg);document.body.style.background='#fff';statusLine.textContent='Language: HTML'})
+previewBtn.addEventListener('click',previewProgram)
+resetBtn.addEventListener('click',resetProgram)
+closePreview.addEventListener('click',()=>previewModal.classList.remove('show'))
+previewModal.addEventListener('click',(e)=>{if(e.target===previewModal)previewModal.classList.remove('show')})
+loadProgram(0);
+</script>
+</body>
+</html>
